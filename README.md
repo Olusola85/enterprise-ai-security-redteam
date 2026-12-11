@@ -337,7 +337,7 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 
 ### Progress Tracker
 
-- [ ] Phase 0: Environment setup
+- [x] Phase 0: Environment setup
 - [ ] Phase 1: Scope, RoE & threat model
 - [ ] Phase 2: Vulnerable target (v1)
 - [ ] Phase 3: Corpus, canaries, poisoned docs
