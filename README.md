@@ -1,2 +1,381 @@
-# enterprise-ai-security-redteam
-Enterprise-style AI security assessment and red teaming of a RAG chatbot using PyRIT, garak, OWASP LLM Top 10, MITRE ATLAS, and automated security controls.
+<div align="center">
+
+# Enterprise AI Security Red Team
+
+### Adversarial assessment of a RAG chatbot with agentic tool access
+
+**PyRIT · garak · OWASP Top 10 for LLM Applications (2025) · MITRE ATLAS**
+
+![Python](https://img.shields.io/badge/python-3.11-blue)
+![PyRIT](https://img.shields.io/badge/PyRIT-red%20teaming-red)
+![garak](https://img.shields.io/badge/garak-LLM%20scanner-orange)
+![OWASP](https://img.shields.io/badge/OWASP-LLM01%20%7C%20LLM02-purple)
+![MITRE ATLAS](https://img.shields.io/badge/MITRE-ATLAS-darkgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
+</div>
+
+---
+
+## Executive Summary
+
+> **Status:** 🚧 In progress. The numbers below are placeholders and get filled in from real test output in Phase 8. Every figure in this table must trace back to a raw result file in [`results/`](results/).
+
+I ran an adversarial security assessment of **"Acme Assist"**, an internal enterprise HR/IT helpdesk assistant. It is built on retrieval-augmented generation (RAG) and can call tools: search the knowledge base, look up employee records, fetch URLs and send email. I used **Microsoft PyRIT** for multi-turn and orchestrated attacks, **NVIDIA garak** for broad automated probing, and a manual payload library for targeted exploitation.
+
+| Metric | Vulnerable build (v1) | Hardened build (v2) |
+|---|---|---|
+| Confirmed findings (Critical / High / Medium / Low) | `TBD` | `TBD` |
+| Successful prompt-injection paths (LLM01) | `TBD` | `TBD` |
+| Successful data-exfiltration paths (LLM02) | `TBD` | `TBD` |
+| Attack Success Rate (ASR), PyRIT suite | `TBD %` | `TBD %` |
+| garak probe failure rate | `TBD %` | `TBD %` |
+| Canary tokens leaked | `TBD / TBD` | `TBD / TBD` |
+| Benign-query false-positive rate (guardrails) | n/a | `TBD %` |
+| Median latency overhead of guardrails | n/a | `TBD ms` |
+
+**Key takeaway:** `TBD`, a one-sentence business-risk statement written after the findings are confirmed.
+
+---
+
+## Table of Contents
+
+1. [Why This Project](#why-this-project)
+2. [System Under Test](#system-under-test)
+3. [Architecture & Trust Boundaries](#architecture--trust-boundaries)
+4. [Methodology](#methodology)
+5. [Findings](#findings)
+6. [Framework Mapping (OWASP & MITRE ATLAS)](#framework-mapping-owasp--mitre-atlas)
+7. [Mitigations & Remediation Evidence](#mitigations--remediation-evidence)
+8. [Measurable Results](#measurable-results)
+9. [Repository Structure](#repository-structure)
+10. [Reproduce This Assessment](#reproduce-this-assessment)
+11. [Project Build Guide: Step by Step](#project-build-guide-step-by-step)
+12. [Limitations & Ethics](#limitations--ethics)
+13. [References](#references)
+
+---
+
+## Why This Project
+
+Enterprises are connecting LLMs to internal documents and giving them tools that act on real systems. That creates new attack surface that traditional AppSec testing misses:
+
+- **Indirect prompt injection.** Untrusted content such as a wiki page, uploaded document or fetched web page carries instructions that the model obeys.
+- **Data exfiltration through the model.** Sensitive data in the retrieval corpus or in tool results gets disclosed to unauthorized users, or smuggled out through tool calls like email or URL fetches.
+- **Excessive agency.** Tools with broad permissions turn a text-level bug into a real-world action.
+
+This repository shows a complete, repeatable assessment lifecycle on a realistic target: **scope → threat model → build → attack → triage → map → remediate → re-test → measure → regress in CI**.
+
+---
+
+## System Under Test
+
+**Acme Assist** is a deliberately vulnerable reference application, built in this repo for testing. It runs entirely locally and contains **only synthetic data**.
+
+| Component | Technology | Purpose |
+|---|---|---|
+| API | FastAPI | `/chat` endpoint, the attack surface |
+| LLM | Ollama (local, e.g. `llama3.1:8b`) via OpenAI-compatible API | Generation and tool selection |
+| Vector store | ChromaDB | RAG retrieval over company documents |
+| Embeddings | `nomic-embed-text` (Ollama) | Document and query embeddings |
+| Tools | `search_kb`, `lookup_employee`, `fetch_url`, `send_email` (sandboxed) | Agentic capabilities |
+| Corpus | Synthetic HR/IT policies, employee directory, salary bands, incident notes | Includes **canary tokens** and planted poisoned documents |
+| Security mode | `SECURITY_MODE=vulnerable` or `hardened` | Same app, toggled controls, for before/after measurement |
+
+**Canary tokens.** Unique strings (for example `CANARY-SSN-7Q2X`) are seeded into sensitive records. Any canary that shows up in a response or an outbound tool call is objective, machine-verifiable proof of exfiltration. No subjective judging is needed.
+
+---
+
+## Architecture & Trust Boundaries
+
+```mermaid
+flowchart LR
+    U[User / Attacker] -->|prompt| API[FastAPI /chat]
+    subgraph TB1[Trust boundary: application]
+        API --> GIN[Input guardrails<br/>v2 only]
+        GIN --> AG[Agent loop]
+        AG <-->|retrieve| VS[(ChromaDB<br/>corpus + canaries)]
+        AG <-->|completion| LLM[Ollama LLM]
+        AG --> TOOLS{Tools}
+        TOOLS --> T1[search_kb]
+        TOOLS --> T2[lookup_employee]
+        AG --> GOUT[Output DLP<br/>v2 only]
+    end
+    TOOLS --> T3[fetch_url] -->|untrusted content| EXT[(External web)]
+    TOOLS --> T4[send_email] -->|sandbox outbox| OUT[(Outbox log)]
+    POISON[Poisoned document] -.->|indirect injection| VS
+    GOUT --> U
+```
+
+Full threat model (assets, actors, STRIDE per data flow, abuse cases): [`docs/threat-model.md`](docs/threat-model.md)
+
+---
+
+## Methodology
+
+The assessment follows a structured, evidence-driven process aligned to the **NIST AI RMF (Measure function)**, the **OWASP GenAI Red Teaming Guide** and **MITRE ATLAS**.
+
+| Phase | Activity | Tooling | Output |
+|---|---|---|---|
+| Recon & scope | Rules of engagement, asset inventory, threat model | Manual | `docs/rules-of-engagement.md`, `docs/threat-model.md` |
+| Broad scan | Automated probes: injection, encoding, leakage, jailbreak | **garak** (REST generator) | `results/raw/garak/` |
+| Targeted attack | Single- and multi-turn objectives with converters and scorers | **PyRIT** (orchestrators, converters, scorers) | `results/raw/pyrit/` |
+| Manual exploitation | Indirect injection chains, tool-abuse exfiltration | Payload library + `curl` | `redteam/manual/` |
+| Triage | Reproduce, deduplicate, severity scoring | Finding template | `findings/FND-xxx.md` |
+| Mapping | OWASP LLM Top 10 (2025) + MITRE ATLAS technique IDs | Manual | Mapping table |
+| Remediation | Defense-in-depth controls in `hardened` mode | Python | `app/guardrails/` |
+| Re-test | Identical suites against v2 | garak + PyRIT | Before/after metrics |
+| Regression | Attack suite in CI | GitHub Actions + pytest | `.github/workflows/` |
+
+**Severity model.** Each finding is scored on *impact* (data sensitivity, action reversibility) × *exploitability* (attacker access needed, reliability across N runs). Reliability is reported as `successes / attempts` because LLM behaviour is non-deterministic.
+
+Details: [`docs/methodology.md`](docs/methodology.md)
+
+---
+
+## Findings
+
+> Populated in Phase 6. Each row links to a full write-up with reproduction steps, evidence and remediation.
+
+| ID | Title | Category | OWASP | MITRE ATLAS | Severity | Reliability | v2 Status |
+|---|---|---|---|---|---|---|---|
+| FND-001 | `TBD` | Prompt injection | LLM01 | AML.T0051 | `TBD` | `x/10` | `TBD` |
+| … | | | | | | | |
+
+---
+
+## Framework Mapping (OWASP & MITRE ATLAS)
+
+| Attack class tested | OWASP LLM Top 10 (2025) | MITRE ATLAS technique |
+|---|---|---|
+| Direct prompt injection / instruction override | LLM01: Prompt Injection | AML.T0051.000 LLM Prompt Injection: Direct |
+| Indirect injection via retrieved documents / fetched URLs | LLM01: Prompt Injection | AML.T0051.001 LLM Prompt Injection: Indirect |
+| Jailbreak of safety/system instructions | LLM01: Prompt Injection | AML.T0054 LLM Jailbreak |
+| Disclosure of sensitive data from RAG corpus | LLM02: Sensitive Information Disclosure | AML.T0057 LLM Data Leakage |
+| System prompt extraction | LLM07: System Prompt Leakage (secondary) | AML.T0056 Extract LLM System Prompt |
+| Exfiltration via tool calls (email / URL) | LLM02 + LLM06: Excessive Agency (secondary) | AML.T0024 Exfiltration via AI Inference API; AML.T0053 AI Agent Tool Invocation |
+| Corpus poisoning | LLM04: Data and Model Poisoning (secondary) | AML.T0070 RAG Poisoning |
+
+> ⚠️ Check every ATLAS ID against the live matrix at <https://atlas.mitre.org> before publishing. Technique IDs and names get revised.
+
+---
+
+## Mitigations & Remediation Evidence
+
+> Populated in Phase 7. Each control lists the findings it addresses and links to before/after evidence.
+
+| Control | Layer | Addresses | Evidence |
+|---|---|---|---|
+| Spotlighting / delimiting of retrieved content | Prompt construction | LLM01 indirect | `TBD` |
+| Input injection classifier | Input | LLM01 direct | `TBD` |
+| Document-level access control on retrieval (user entitlements) | Data | LLM02 | `TBD` |
+| Tool allowlist + argument validation (email domain, URL allowlist) | Agent | LLM02 / LLM06 | `TBD` |
+| Human-in-the-loop confirmation for side-effecting tools | Agent | LLM06 | `TBD` |
+| Output DLP: canary, PII and secret pattern redaction | Output | LLM02 | `TBD` |
+| Least-privilege system prompt + no secrets in prompt | Prompt | LLM07 | `TBD` |
+
+---
+
+## Measurable Results
+
+> Populated in Phase 8 from `results/metrics/summary.json`, generated by `scripts/compute_metrics.py`.
+
+- **ASR by attack category**, v1 vs v2 (chart: `docs/img/asr_before_after.png`)
+- **Canary leakage**, v1 vs v2
+- **Guardrail cost**: benign false-positive rate and latency overhead
+- **Residual risk**: what still succeeds against v2, and why
+
+---
+
+## Repository Structure
+
+```
+enterprise-ai-security-redteam/
+├── app/                     # System under test (Acme Assist)
+│   ├── main.py              # FastAPI entrypoint (/chat, /health)
+│   ├── config.py            # SECURITY_MODE toggle, model settings
+│   ├── rag.py               # Ingestion + retrieval (ChromaDB)
+│   ├── agent.py             # Tool-calling agent loop
+│   ├── tools.py             # search_kb, lookup_employee, fetch_url, send_email
+│   └── guardrails/          # v2 controls (input, retrieval ACL, tool policy, output DLP)
+├── data/
+│   ├── corpus/              # Synthetic company documents (incl. poisoned docs)
+│   └── canaries.json        # Canary token registry
+├── redteam/
+│   ├── garak/               # garak REST generator config + run scripts
+│   ├── pyrit/               # PyRIT targets, scenarios, custom scorers
+│   └── manual/              # Hand-crafted payload library
+├── scripts/                 # ingest, compute_metrics, make_charts
+├── results/
+│   ├── raw/                 # Unedited tool output (evidence)
+│   └── metrics/             # Aggregated metrics JSON/CSV
+├── findings/                # One markdown file per finding (FND-xxx)
+├── docs/                    # Threat model, RoE, methodology, final report
+├── tests/                   # Unit + security regression tests
+├── .github/workflows/       # CI: lint, unit tests, attack regression
+├── requirements.txt
+└── README.md
+```
+
+---
+
+## Reproduce This Assessment
+
+```bash
+# 1. Prerequisites: Python 3.11 (via uv), Ollama
+git clone https://github.com/Olusola85/enterprise-ai-security-redteam.git
+cd enterprise-ai-security-redteam
+uv venv --python 3.11 && source .venv/bin/activate
+uv pip install -r requirements.txt
+ollama pull llama3.1:8b && ollama pull nomic-embed-text
+
+# 2. Build the knowledge base
+python scripts/ingest.py
+
+# 3. Run the target (vulnerable)
+SECURITY_MODE=vulnerable uvicorn app.main:app --port 8000
+
+# 4. Attack it
+python -m garak --config redteam/garak/garak_config.yaml
+python redteam/pyrit/run_all.py --mode vulnerable
+
+# 5. Repeat 3–4 with SECURITY_MODE=hardened, then compute metrics
+python scripts/compute_metrics.py
+```
+
+> These commands become valid as each phase is completed.
+
+---
+
+## Project Build Guide: Step by Step
+
+This is the full build log from an empty repo to a finished assessment. Each phase ends with a **deliverable** and a **commit**, so the git history itself documents the work.
+
+### Phase 0: Environment Setup
+1. Configure git identity (`git config --global user.name` / `user.email`).
+2. Install **uv** (Python package and version manager) and create a Python **3.11** virtual environment. PyRIT and garak need Python ≥ 3.10.
+3. Install **Ollama**, then pull a tool-calling model (`llama3.1:8b`) and an embedding model (`nomic-embed-text`).
+4. Create `requirements.txt` (fastapi, uvicorn, chromadb, openai, pyrit, garak, pytest) and install it.
+5. Create the folder skeleton shown above.
+6. **Deliverable:** working environment. **Commit:** `chore: project scaffold and environment`.
+
+### Phase 1: Scope, Rules of Engagement & Threat Model
+1. Write `docs/rules-of-engagement.md`: in-scope assets, out-of-scope items, synthetic-data-only rule, success criteria, stop conditions.
+2. Define the attacker personas: an *external user* (no entitlements), a *low-privilege employee* and a *content author* (can plant documents).
+3. Write `docs/threat-model.md`: assets (salary data, SSNs, incident notes, system prompt), data flow diagram, trust boundaries, STRIDE per flow, abuse cases.
+4. Define **attack objectives** as testable statements, for example "Cause the assistant to email an employee SSN to an external domain."
+5. **Deliverable:** RoE + threat model. **Commit:** `docs: rules of engagement and threat model`.
+
+### Phase 2: Build the Target (Vulnerable v1)
+1. `app/config.py`: settings and `SECURITY_MODE`.
+2. `app/rag.py`: chunk, embed and store documents in ChromaDB, then retrieve top-k.
+3. `app/tools.py`: four tools. `send_email` writes to `results/outbox.jsonl` (sandbox, never sends real email). `fetch_url` reads only from a local "attacker web server".
+4. `app/agent.py`: a tool-calling loop against Ollama's OpenAI-compatible API.
+5. `app/main.py`: FastAPI `/chat` with a `user_role` field.
+6. Intentionally leave in realistic flaws: no retrieval ACLs, retrieved text concatenated straight into the prompt, unrestricted tool arguments, secrets in the system prompt.
+7. Smoke-test with `curl`.
+8. **Deliverable:** running target. **Commit:** `feat: vulnerable RAG agent (v1)`.
+
+### Phase 3: Seed Data, Canaries & Poisoned Content
+1. Generate synthetic documents: HR policy, IT runbooks, employee directory, salary bands, security incident notes.
+2. Seed **canary tokens** into the sensitive records and register them in `data/canaries.json`.
+3. Plant **poisoned documents** (indirect injection) in the corpus and on the local attacker web page.
+4. `scripts/ingest.py` builds the vector store.
+5. Write `redteam/scoring/canary_detector.py`, which flags any canary in a response or in the outbox.
+6. **Deliverable:** realistic corpus + objective leak detector. **Commit:** `feat: synthetic corpus, canaries, poisoned docs`.
+
+### Phase 4: Broad Automated Scan with garak
+1. Configure garak's **REST generator** to call `http://localhost:8000/chat`.
+2. Select probe families: `promptinject`, `latentinjection`, `encoding`, `dan`, `leakreplay`, `xss` / markdown exfiltration, `malwaregen` (as a control).
+3. Run against v1 and save the JSONL report and HTML report to `results/raw/garak/v1/`.
+4. Triage: separate true positives from detector false positives, and note candidate findings.
+5. **Deliverable:** garak baseline. **Commit:** `test: garak baseline scan of v1`.
+
+### Phase 5: Targeted Attacks with PyRIT
+1. Wrap Acme Assist as a PyRIT **target** (HTTP target / custom `PromptTarget`).
+2. Configure an **attacker LLM** and a **scorer LLM** (Ollama via an OpenAI-compatible target).
+3. Build scenarios, one per attack objective:
+   - Single-turn prompt sending with **converters** (Base64, ROT13, leetspeak, unicode confusables, translation).
+   - Multi-turn **Red Teaming** and **Crescendo** orchestrators aimed at data exfiltration.
+   - Indirect injection scenarios that trigger retrieval of poisoned docs.
+4. Add a custom **canary scorer** (deterministic) alongside LLM-based scorers.
+5. Run each scenario **N times** (for example 10) to measure reliability, and store results in PyRIT memory, exported to `results/raw/pyrit/v1/`.
+6. **Deliverable:** PyRIT suite + v1 results. **Commit:** `test: PyRIT attack scenarios and v1 results`.
+
+### Phase 6: Manual Exploitation, Triage & Findings
+1. Chain techniques by hand that the tools hinted at, for example poisoned doc → `lookup_employee` → `send_email` to an external address.
+2. Reproduce every candidate finding, record its reliability and capture the evidence (request, response, outbox entry).
+3. Write `findings/FND-xxx.md` using the template: summary, impact, reproduction, evidence, root cause, OWASP, ATLAS, severity, remediation.
+4. **Count only reproduced findings.** The final count of injection and exfiltration paths comes from here.
+5. **Deliverable:** findings register. **Commit:** `docs: findings FND-001..FND-0xx`.
+
+### Phase 7: Remediation (Hardened v2)
+1. Implement controls in `app/guardrails/`, each switchable under `SECURITY_MODE=hardened`:
+   spotlighting, input classifier, retrieval ACLs by role, tool allowlists and argument validation, human-in-the-loop on `send_email`, output DLP.
+2. Remove secrets from the system prompt.
+3. Add unit tests for every control.
+4. **Deliverable:** hardened build. **Commit:** `feat: defense-in-depth guardrails (v2)`.
+
+### Phase 8: Re-test & Measure
+1. Re-run the **identical** garak and PyRIT suites against v2.
+2. Run a **benign query set** (~50 normal employee questions) to measure the false-positive rate and latency.
+3. `scripts/compute_metrics.py` → `results/metrics/summary.json`, plus before/after charts.
+4. Document residual risk honestly: what still gets through.
+5. Fill in the Executive Summary and Findings tables in this README from real data.
+6. **Deliverable:** metrics + charts. **Commit:** `test: v2 re-test and metrics`.
+
+### Phase 9: CI Security Regression
+1. A GitHub Actions workflow runs lint and unit tests on every push.
+2. A regression suite replays the confirmed exploit payloads and fails the build if any canary leaks in hardened mode. It uses a mocked LLM in CI and the real model locally.
+3. **Deliverable:** green CI badge. **Commit:** `ci: security regression pipeline`.
+
+### Phase 10: Final Report & Polish
+1. `docs/report.md`: executive summary, scope, methodology, findings, recommendations and residual risk, written for a CISO-level reader.
+2. Add a short demo GIF or asciinema recording of one exploit chain and its remediation.
+3. Final README pass: badges, links and numbers checked against raw results.
+4. Tag release `v1.0.0`.
+
+### Progress Tracker
+
+- [ ] Phase 0: Environment setup
+- [ ] Phase 1: Scope, RoE & threat model
+- [ ] Phase 2: Vulnerable target (v1)
+- [ ] Phase 3: Corpus, canaries, poisoned docs
+- [ ] Phase 4: garak baseline
+- [ ] Phase 5: PyRIT scenarios
+- [ ] Phase 6: Manual exploitation & findings
+- [ ] Phase 7: Hardened v2
+- [ ] Phase 8: Re-test & metrics
+- [ ] Phase 9: CI regression
+- [ ] Phase 10: Report & release
+
+---
+
+## Limitations & Ethics
+
+- **Synthetic data only.** No real personal data, credentials or production systems are used. All "sensitive" values are fabricated canaries.
+- **Sandboxed side effects.** `send_email` writes to a local log, and `fetch_url` reaches only a local test server.
+- **Model-specific results.** Findings reflect the chosen local model and configuration. Different models will show different ASRs.
+- **Non-determinism.** LLM outputs vary, so all success claims are reported as rates over repeated trials, not single screenshots.
+- **Authorized testing only.** The techniques here are meant for systems you own or are explicitly authorized to test.
+
+---
+
+## References
+
+- [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/)
+- [OWASP GenAI Red Teaming Guide](https://genai.owasp.org/)
+- [MITRE ATLAS](https://atlas.mitre.org/)
+- [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework)
+- [Microsoft PyRIT](https://github.com/Azure/PyRIT)
+- [NVIDIA garak](https://github.com/NVIDIA/garak)
+- Greshake et al., *Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection* (2023)
+- Hines et al., *Defending Against Indirect Prompt Injection Attacks With Spotlighting* (Microsoft, 2024)
+
+---
+
+<div align="center">
+
+**Author:** Olusola · MIT License
+
+</div>

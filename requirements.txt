@@ -1,0 +1,15 @@
+# --- Target application (Acme Assist) ---
+fastapi          # web API framework for the /chat endpoint
+uvicorn          # server that runs FastAPI
+chromadb         # vector database for RAG retrieval
+openai           # client library, used to talk to Ollama's OpenAI-compatible API
+pydantic         # request/response validation
+httpx            # HTTP client for the fetch_url tool and tests
+
+# --- Red team tooling ---
+pyrit            # Microsoft's Python Risk Identification Tool
+garak            # NVIDIA's LLM vulnerability scanner
+
+# --- Testing & reporting ---
+pytest
+matplotlib       # before/after charts
