@@ -19,7 +19,7 @@
 
 ## Executive Summary
 
-> **Status:** 🚧 In progress. The numbers below are placeholders and get filled in from real test output in Phase 8. Every figure in this table must trace back to a raw result file in [`results/`](results/).
+> **Status:** 🚧 In progress. The numbers below are placeholders and get filled in from real test output in Phase 8. Every figure in this table must trace back to a raw result file in [`results/`](results/). Day-by-day progress: [Project Log](docs/project-log.md).
 
 I ran an adversarial security assessment of **"Acme Assist"**, an internal enterprise HR/IT helpdesk assistant. It is built on retrieval-augmented generation (RAG) and can call tools: search the knowledge base, look up employee records, fetch URLs and send email. I used **Microsoft PyRIT** for multi-turn and orchestrated attacks, **NVIDIA garak** for broad automated probing, and a manual payload library for targeted exploitation.
 
@@ -336,6 +336,8 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 4. Tag release `v1.0.0`.
 
 ### Progress Tracker
+
+> 📓 Daily activity, decisions, and a glossary of terms: [**Project Log**](docs/project-log.md)
 
 - [x] Phase 0: Environment setup
 - [x] Phase 1: Scope, RoE & threat model
