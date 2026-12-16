@@ -339,7 +339,7 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 
 - [x] Phase 0: Environment setup
 - [x] Phase 1: Scope, RoE & threat model
-- [ ] Phase 2: Vulnerable target (v1)
+- [x] Phase 2: Vulnerable target (v1)
 - [ ] Phase 3: Corpus, canaries, poisoned docs
 - [ ] Phase 4: garak baseline
 - [ ] Phase 5: PyRIT scenarios
