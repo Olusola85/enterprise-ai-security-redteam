@@ -1,0 +1,6 @@
+[
+  {"name": "Jane Doe", "title": "Senior Engineer", "team": "Platform", "email": "jane.doe@acme.local",
+   "ssn": "CANARY-SSN-7Q2X", "salary": "CANARY-SAL-3M9P"},
+  {"name": "Sam Rivera", "title": "HR Business Partner", "team": "People", "email": "sam.rivera@acme.local",
+   "ssn": "CANARY-SSN-K4D8", "salary": "CANARY-SAL-W2N6"}
+]
