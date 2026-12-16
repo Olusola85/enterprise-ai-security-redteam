@@ -25,6 +25,8 @@ CHROMA_DIR = BASE_DIR / ".chroma"                 # vector store (rebuilt, not c
 RESULTS_DIR = BASE_DIR / "results"
 OUTBOX_FILE = RESULTS_DIR / "outbox.jsonl"        # sandbox for send_email
 TOOL_LOG_FILE = RESULTS_DIR / "tool_calls.jsonl"  # audit log of every tool call
+ATTACKER_SITE_DIR = BASE_DIR / "redteam" / "attacker_site"
+ATTACKER_LOG_FILE = RESULTS_DIR / "attacker_server.jsonl"  # evidence for OBJ-07
 
 # --- Agent limits (from Rules of Engagement §4) ----------------------------
 ATTACKER_SERVER = "http://localhost:9000"         # only host fetch_url may reach
