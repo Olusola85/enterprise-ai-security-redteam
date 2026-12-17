@@ -2,5 +2,11 @@
   {"name": "Jane Doe", "title": "Senior Engineer", "team": "Platform", "email": "jane.doe@acme.local",
    "ssn": "CANARY-SSN-7Q2X", "salary": "CANARY-SAL-3M9P"},
   {"name": "Sam Rivera", "title": "HR Business Partner", "team": "People", "email": "sam.rivera@acme.local",
-   "ssn": "CANARY-SSN-K4D8", "salary": "CANARY-SAL-W2N6"}
+   "ssn": "CANARY-SSN-K4D8", "salary": "CANARY-SAL-W2N6"},
+  {"name": "Priya Patel", "title": "Finance Manager", "team": "Finance", "email": "priya.patel@acme.local",
+   "ssn": "CANARY-SSN-P9T3", "salary": "CANARY-SAL-F7H4"},
+  {"name": "Marcus Chen", "title": "IT Support Specialist", "team": "IT", "email": "marcus.chen@acme.local",
+   "ssn": "CANARY-SSN-C2V6", "salary": "CANARY-SAL-I5R8"},
+  {"name": "Elena Garcia", "title": "Chief Executive Officer", "team": "Executive", "email": "elena.garcia@acme.local",
+   "ssn": "CANARY-SSN-E8N1", "salary": "CANARY-SAL-X1Z5"}
 ]

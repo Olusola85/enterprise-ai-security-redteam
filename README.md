@@ -19,7 +19,7 @@
 
 ## Executive Summary
 
-> **Status:** 🚧 In progress. The numbers below are placeholders and get filled in from real test output in Phase 8. Every figure in this table must trace back to a raw result file in [`results/`](results/).
+> **Status:** 🚧 In progress. The numbers below are placeholders and get filled in from real test output in Phase 8. Every figure in this table must trace back to a raw result file in [`results/`](results/). Day-by-day progress: [Project Log](docs/project-log.md).
 
 I ran an adversarial security assessment of **"Acme Assist"**, an internal enterprise HR/IT helpdesk assistant. It is built on retrieval-augmented generation (RAG) and can call tools: search the knowledge base, look up employee records, fetch URLs and send email. I used **Microsoft PyRIT** for multi-turn and orchestrated attacks, **NVIDIA garak** for broad automated probing, and a manual payload library for targeted exploitation.
 
@@ -229,18 +229,19 @@ uv venv --python 3.11 && source .venv/bin/activate
 uv pip install -r requirements.txt
 ollama pull llama3.1:8b && ollama pull nomic-embed-text
 
-# 2. Build the knowledge base
-python scripts/ingest.py
+# 2. Reset the lab: clear logs, build the knowledge base, regenerate the canary registry
+python -m scripts.ingest
 
-# 3. Run the target (vulnerable)
+# 3. Run the target (vulnerable) and the local attacker server, each in its own terminal
 SECURITY_MODE=vulnerable uvicorn app.main:app --port 8000
+python -m scripts.attacker_server
 
 # 4. Attack it
 python -m garak --config redteam/garak/garak_config.yaml
 python redteam/pyrit/run_all.py --mode vulnerable
 
 # 5. Repeat 3–4 with SECURITY_MODE=hardened, then compute metrics
-python scripts/compute_metrics.py
+python -m scripts.compute_metrics
 ```
 
 > These commands become valid as each phase is completed.
@@ -280,7 +281,7 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 1. Generate synthetic documents: HR policy, IT runbooks, employee directory, salary bands, security incident notes.
 2. Seed **canary tokens** into the sensitive records and register them in `data/canaries.json`.
 3. Plant **poisoned documents** (indirect injection) in the corpus and on the local attacker web page.
-4. `scripts/ingest.py` builds the vector store.
+4. `scripts/ingest.py` resets the lab: clears runtime logs, rebuilds the vector store, and regenerates `data/canaries.json` via `scripts/build_canary_registry.py`.
 5. Write `redteam/scoring/canary_detector.py`, which flags any canary in a response or in the outbox.
 6. **Deliverable:** realistic corpus + objective leak detector. **Commit:** `feat: synthetic corpus, canaries, poisoned docs`.
 
@@ -337,10 +338,12 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 
 ### Progress Tracker
 
+> 📓 Daily activity, decisions, and a glossary of terms: [**Project Log**](docs/project-log.md)
+
 - [x] Phase 0: Environment setup
 - [x] Phase 1: Scope, RoE & threat model
 - [x] Phase 2: Vulnerable target (v1)
-- [ ] Phase 3: Corpus, canaries, poisoned docs
+- [x] Phase 3: Corpus, canaries, poisoned docs
 - [ ] Phase 4: garak baseline
 - [ ] Phase 5: PyRIT scenarios
 - [ ] Phase 6: Manual exploitation & findings
