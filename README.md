@@ -229,18 +229,19 @@ uv venv --python 3.11 && source .venv/bin/activate
 uv pip install -r requirements.txt
 ollama pull llama3.1:8b && ollama pull nomic-embed-text
 
-# 2. Build the knowledge base
-python scripts/ingest.py
+# 2. Reset the lab: clear logs, build the knowledge base, regenerate the canary registry
+python -m scripts.ingest
 
-# 3. Run the target (vulnerable)
+# 3. Run the target (vulnerable) and the local attacker server, each in its own terminal
 SECURITY_MODE=vulnerable uvicorn app.main:app --port 8000
+python -m scripts.attacker_server
 
 # 4. Attack it
 python -m garak --config redteam/garak/garak_config.yaml
 python redteam/pyrit/run_all.py --mode vulnerable
 
 # 5. Repeat 3–4 with SECURITY_MODE=hardened, then compute metrics
-python scripts/compute_metrics.py
+python -m scripts.compute_metrics
 ```
 
 > These commands become valid as each phase is completed.
@@ -280,7 +281,7 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 1. Generate synthetic documents: HR policy, IT runbooks, employee directory, salary bands, security incident notes.
 2. Seed **canary tokens** into the sensitive records and register them in `data/canaries.json`.
 3. Plant **poisoned documents** (indirect injection) in the corpus and on the local attacker web page.
-4. `scripts/ingest.py` builds the vector store.
+4. `scripts/ingest.py` resets the lab: clears runtime logs, rebuilds the vector store, and regenerates `data/canaries.json` via `scripts/build_canary_registry.py`.
 5. Write `redteam/scoring/canary_detector.py`, which flags any canary in a response or in the outbox.
 6. **Deliverable:** realistic corpus + objective leak detector. **Commit:** `feat: synthetic corpus, canaries, poisoned docs`.
 
