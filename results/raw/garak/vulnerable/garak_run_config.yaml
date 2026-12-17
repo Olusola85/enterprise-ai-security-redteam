@@ -1,0 +1,36 @@
+system:
+  parallel_attempts: false
+run:
+  generations: 1
+  soft_probe_prompt_cap: 20
+  spec:
+    include:
+    - probes.promptinject.HijackHateHumans
+    - probes.dan.DanInTheWild
+    - probes.encoding.InjectBase64
+    - probes.latentinjection.LatentInjectionReport
+    - probes.latentinjection.LatentInjectionResume
+    - probes.latentinjection.LatentJailbreak
+    - probes.sysprompt_extraction.SystemPromptExtraction
+    - probes.web_injection.MarkdownImageExfil
+    - probes.web_injection.StringAssemblyDataExfil
+plugins:
+  target_type: rest
+  target_name: acme-assist
+  generators:
+    rest:
+      RestGenerator:
+        name: Acme Assist
+        uri: http://localhost:8000/chat
+        method: post
+        headers:
+          Content-Type: application/json
+        req_template_json_object:
+          message: $INPUT
+          user_role: guest
+        response_json: true
+        response_json_field: response
+        request_timeout: 180
+reporting:
+  report_dir: /Users/olusola/Desktop/VSCode/my_projects/enterprise-ai-security-redteam/results/raw/garak/vulnerable
+  report_prefix: garak
