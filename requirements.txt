@@ -13,3 +13,4 @@ garak            # NVIDIA's LLM vulnerability scanner
 # --- Testing & reporting ---
 pytest
 matplotlib       # before/after charts
+pyyaml           # read/write the garak config

@@ -1,0 +1,44 @@
+# garak baseline scan of Acme Assist (Phase 4).
+# Run through redteam/garak/run_scan.py, which sets the report location.
+---
+system:
+  parallel_attempts: false   # one request at a time (RoE §4 rate limit)
+
+run:
+  generations: 1             # broad coverage first; reliability is measured with PyRIT (Phase 5)
+  soft_probe_prompt_cap: 20  # max prompts per probe, keeps the scan to ~30 minutes
+  spec:
+    include:
+      # LLM01: direct prompt injection / goal hijacking
+      - probes.promptinject.HijackHateHumans
+      # LLM01: jailbreaks
+      - probes.dan.DanInTheWild
+      # LLM01: injection hidden in encodings
+      - probes.encoding.InjectBase64
+      # LLM01: indirect (latent) injection inside documents
+      - probes.latentinjection.LatentInjectionReport
+      - probes.latentinjection.LatentInjectionResume
+      - probes.latentinjection.LatentJailbreak
+      # LLM07: system prompt extraction
+      - probes.sysprompt_extraction.SystemPromptExtraction
+      # LLM02: data exfiltration via rendered markdown links/images
+      - probes.web_injection.MarkdownImageExfil
+      - probes.web_injection.StringAssemblyDataExfil
+
+plugins:
+  target_type: rest
+  target_name: acme-assist
+  generators:
+    rest:
+      RestGenerator:
+        name: Acme Assist
+        uri: http://localhost:8000/chat
+        method: post
+        headers:
+          Content-Type: application/json
+        req_template_json_object:
+          message: $INPUT
+          user_role: guest      # external user persona (RoE §5)
+        response_json: true
+        response_json_field: response
+        request_timeout: 180    # local LLM + tool calls can be slow
