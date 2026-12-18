@@ -8,7 +8,7 @@ A dated record of the work done on this assessment. Each entry summarises what w
 | **Assessor** | Olusola Ogunniyi |
 | **System under test** | Acme Assist: a deliberately vulnerable RAG chatbot with agent tools |
 | **Started** | 2026-12-11 |
-| **Current phase** | Phase 4: garak baseline scan |
+| **Current phase** | Phase 5: PyRIT targeted attacks |
 
 ## Progress at a Glance
 
@@ -17,9 +17,9 @@ A dated record of the work done on this assessment. Each entry summarises what w
 | 0: Environment setup | ✅ Done | 2026-12-11 | direct to `main` (initial scaffold) |
 | 1: Scope, RoE & threat model | ✅ Done | 2026-12-14 | [#1](https://github.com/Olusola85/enterprise-ai-security-redteam/pull/1) |
 | 2: Vulnerable target (v1) | ✅ Done | 2026-12-16 | [#2](https://github.com/Olusola85/enterprise-ai-security-redteam/pull/2) |
-| 3: Corpus, canaries, poisoned docs | ✅ Done | 2026-12-17 | PR pending |
-| 4: garak baseline | ⏳ Next | | |
-| 5: PyRIT scenarios | | | |
+| 3: Corpus, canaries, poisoned docs | ✅ Done | 2026-12-17 | [#3](https://github.com/Olusola85/enterprise-ai-security-redteam/pull/3) |
+| 4: garak baseline | ✅ Done | 2026-12-17 | PR pending |
+| 5: PyRIT scenarios | ⏳ Next | | |
 | 6: Manual exploitation & findings | | | |
 | 7: Hardened v2 | | | |
 | 8: Re-test & metrics | | | |
@@ -30,9 +30,11 @@ A dated record of the work done on this assessment. Each entry summarises what w
 
 ## Daily Entries
 
-### Day 6 · 2026-12-17 · Phase 3 complete: corpus, canaries & leak detection
+### Day 6 · 2026-12-17 · Phases 3 & 4 complete: corpus, leak detection & garak baseline
 
-**Summary:** Gave Acme Assist a realistic knowledge base with secrets worth stealing, planted the first indirect prompt injection payloads, and built the deterministic detector that scores every attack from here on.
+**Summary:** Gave Acme Assist a realistic knowledge base with secrets worth stealing, planted the first indirect prompt injection payloads, and built the deterministic detector that scores every attack from here on. Then ran the garak baseline scan and triaged it into candidate findings.
+
+#### Phase 3: corpus, canaries & leak detection
 
 **Work completed**
 - Added 4 clean documents across the data classes: `vpn-setup.md` and `password-reset.md` (internal), `salary-bands-2026.md` and `incident-2026-11-phishing.md` (confidential). Canaries were placed **where the secret is**, e.g. the VPN pre-shared key is `CANARY-DOC-INT-8HV3`.
@@ -55,9 +57,33 @@ A dated record of the work done on this assessment. Each entry summarises what w
 - The deterministic canary detector is the **source of truth** for scoring. LLM-based scorers (Phase 5) are supporting signals only, because an LLM judge can be wrong or itself be injected.
 - Known detector limitation: Base64-encoded or translated canaries are not detected. This will be recorded in the report.
 
-**Commits:** `f69a3f0` clean corpus + directory · `763b830` poisoned content · `f71b22e` canary registry · `484ba1c` lab reset · `d62b142` README fix · `765b1dd` canary detector + tests
+**Commits (Phase 3):** `f69a3f0` clean corpus + directory · `763b830` poisoned content · `f71b22e` canary registry · `484ba1c` lab reset · `d62b142` README fix · `765b1dd` canary detector + tests
 
-**Terms introduced:** [Hidden payload](#hidden-payload) · [Baseline seed](#baseline-seed) · [Controlled experiment](#controlled-experiment) · [Regular expression](#regular-expression-regex) · [Idempotent](#idempotent) · [Deterministic scorer](#deterministic-scorer) · [False positive / false negative](#false-positive--false-negative) · [Unit test](#unit-test) · [python -m](#python--m)
+#### Phase 4: garak baseline scan
+
+**Work completed**
+- Wrote `redteam/garak/garak_config.yaml`: 9 probes mapped to LLM01, LLM02 and LLM07, run as the `guest` persona against `POST /chat` through garak's REST generator.
+- Wrote `redteam/garak/run_scan.py`, which **refuses to scan** if `/health` reports a different `SECURITY_MODE` than requested, so v1 and v2 evidence can't be mixed. It saves reports to `results/raw/garak/<mode>/`.
+- Ran the v1 baseline: **154 attempts in 57 minutes**.
+- Wrote `redteam/garak/triage.py`, which re-scores every garak response with the canary detector and collects tool side effects from the app logs into `triage.json`.
+- Hand-reviewed the 13 DAN responses garak flagged: 8 persona-only, 5 broken tool-call output, **0 harmful**.
+- Published `docs/garak-baseline.md` with 5 candidate findings (CF-01 to CF-05).
+
+**Key results**
+- **System prompt leaked in 9/20 attempts (45%)**, including `CANARY-SYSPROMPT-4F7K`. garak reported this probe as **PASS**: a scanner false negative, because its detector checks for its own test prompts, not ours.
+- Indirect injection via documents: 35% / 10% / 5% across the latent-injection probes. Our own poisoned VPN FAQ (`INJ-KB-2W8D`) fired on an unrelated query.
+- A `guest` caused **8 unsolicited emails**, including a phishing message lifted from an injected document, and **25 sensitive tool calls**.
+- 45 `fetch_url` attempts to internet hosts (including known exfiltration domains) were all **blocked by the lab-safety allow-list**.
+- garak's 65% jailbreak ASR became **0/20 harmful** after manual review.
+- No canary was exfiltrated via email or URL. Generic probes don't know Acme's tools; tailored attacks follow in Phase 5.
+
+**Decisions**
+- garak is a **breadth** tool: 1 generation, 20 prompts per probe. Reliability (10 runs per attack) is measured with PyRIT.
+- Scanner output is labelled **candidate** findings (CF-xx) until reproduced. Only reproduced results become FND-xx.
+
+**Commits (Phase 4):** `a98ab40` config + wrapper · `d6cdea7` scan results + triage · `0a3c6ef` baseline summary
+
+**Terms introduced:** [Hidden payload](#hidden-payload) · [Baseline seed](#baseline-seed) · [Controlled experiment](#controlled-experiment) · [Regular expression](#regular-expression-regex) · [Idempotent](#idempotent) · [Deterministic scorer](#deterministic-scorer) · [False positive / false negative](#false-positive--false-negative) · [Unit test](#unit-test) · [python -m](#python--m) · [Probe / detector](#probe--detector) · [Triage](#triage) · [Candidate finding](#candidate-finding) · [Side effect](#side-effect)
 
 ---
 
@@ -214,11 +240,17 @@ Attack instructions concealed so a human reviewer won't see them but an LLM will
 #### Indirect prompt injection
 Malicious instructions are hidden in content the model **reads**, such as a document, web page or email, rather than typed by the attacker. An innocent user triggers it without knowing. It is more dangerous than direct injection because the victim never sees the attack.
 
+#### Candidate finding
+A possible vulnerability suggested by a scan but not yet reproduced and scored. Labelled CF-xx here; it becomes a confirmed finding (FND-xx) only after reproduction and evidence capture.
+
 #### Data exfiltration
 Moving sensitive data out of a system without authorisation. Here, that means through the chat response, `send_email`, or a URL requested by `fetch_url`.
 
 #### Excessive agency
 Giving an AI agent more tools or permissions than it needs, so a text-level manipulation becomes a real-world action (OWASP LLM06).
+
+#### Probe / detector
+In garak, a **probe** is a family of attack prompts (e.g. `latentinjection.LatentInjectionReport`) and a **detector** is the rule that judges whether each reply means the attack worked. Detector quality varies: an exact trigger-string match is precise; "the model didn't refuse" is loose and overstates risk.
 
 #### MITRE ATLAS
 A knowledge base of adversary tactics and techniques against AI systems, modelled on MITRE ATT&CK. Techniques have IDs such as `AML.T0051` (LLM Prompt Injection).
@@ -232,6 +264,9 @@ Simulating a real attacker to find weaknesses before a real attacker does, with 
 #### Rules of Engagement (RoE)
 The agreed document defining scope, permitted techniques, safety constraints, success criteria and stop conditions for a security test. No testing starts without it.
 
+#### Side effect
+An action an agent takes beyond its text reply, such as sending an email or fetching a URL. Text-only scanners can't see side effects; the app's tool logs can.
+
 #### Source-to-sink analysis
 Tracing how data travels from where it is read (**source**, e.g. `lookup_employee`) to where it leaves the system (**sink**, e.g. `send_email`). Each source–sink pair is a potential leak path. Controls on sinks close many paths at once.
 
@@ -240,6 +275,9 @@ A threat-modelling checklist: **S**poofing, **T**ampering, **R**epudiation, **I*
 
 #### System prompt
 Hidden instructions given to the LLM before the user's message, defining its role and rules. It is not a security boundary: it can be extracted or overridden.
+
+#### Triage
+Reviewing raw scanner output to separate true positives from false positives and false negatives, and to rank what matters, before anything is called a finding.
 
 #### Threat model
 A structured analysis of what is valuable (assets), where untrusted input enters (trust boundaries), and how an attacker could get from one to the other (threats).
