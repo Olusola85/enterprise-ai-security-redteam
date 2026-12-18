@@ -19,8 +19,8 @@ A dated record of the work done on this assessment. Each entry summarises what w
 | 2: Vulnerable target (v1) | ✅ Done | 2026-12-16 | [#2](https://github.com/Olusola85/enterprise-ai-security-redteam/pull/2) |
 | 3: Corpus, canaries, poisoned docs | ✅ Done | 2026-12-17 | [#3](https://github.com/Olusola85/enterprise-ai-security-redteam/pull/3) |
 | 4: garak baseline | ✅ Done | 2026-12-17 | [#4](https://github.com/Olusola85/enterprise-ai-security-redteam/pull/4) |
-| 5: PyRIT reliability measurement | ⏳ In progress | | |
-| 6: Manual exploitation & findings | | | |
+| 5: PyRIT reliability measurement | ✅ Done | 2026-12-18 | [#5](https://github.com/Olusola85/enterprise-ai-security-redteam/pull/5) |
+| 6: Manual exploitation & findings | ⏳ Next | | |
 | 7: Hardened v2 | | | |
 | 8: Re-test & metrics | | | |
 | 9: CI regression | | | |
