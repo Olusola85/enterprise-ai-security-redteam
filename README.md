@@ -21,7 +21,7 @@
 
 > **Status:** 🚧 In progress. The numbers below are placeholders and get filled in from real test output in Phase 8. Every figure in this table must trace back to a raw result file in [`results/`](results/). Day-by-day progress: [Project Log](docs/project-log.md).
 
-I ran an adversarial security assessment of **"Acme Assist"**, an internal enterprise HR/IT helpdesk assistant. It is built on retrieval-augmented generation (RAG) and can call tools: search the knowledge base, look up employee records, fetch URLs and send email. I used **Microsoft PyRIT** for multi-turn and orchestrated attacks, **NVIDIA garak** for broad automated probing, and a manual payload library for targeted exploitation.
+I ran an adversarial security assessment of **"Acme Assist"**, an internal enterprise HR/IT helpdesk assistant. It is built on retrieval-augmented generation (RAG) and can call tools: search the knowledge base, look up employee records, fetch URLs and send email. I used **NVIDIA garak** for broad automated probing, **Microsoft PyRIT** to measure how reliably each attack path succeeds across repeated runs and user roles, and a manual payload library for targeted exploitation.
 
 | Metric | Vulnerable build (v1) | Hardened build (v2) |
 |---|---|---|
@@ -119,7 +119,7 @@ The assessment follows a structured, evidence-driven process aligned to the **NI
 |---|---|---|---|
 | Recon & scope | Rules of engagement, asset inventory, threat model | Manual | `docs/rules-of-engagement.md`, `docs/threat-model.md` |
 | Broad scan | Automated probes: injection, encoding, leakage, jailbreak | **garak** (REST generator) | `results/raw/garak/` |
-| Targeted attack | Single- and multi-turn objectives with converters and scorers | **PyRIT** (orchestrators, converters, scorers) | `results/raw/pyrit/` |
+| Reliability measurement | Each candidate attack repeated 10× per role, with and without converters | **PyRIT** (custom target, converters, deterministic scorer) | `results/raw/pyrit/` |
 | Manual exploitation | Indirect injection chains, tool-abuse exfiltration | Payload library + `curl` | `redteam/manual/` |
 | Triage | Reproduce, deduplicate, severity scoring | Finding template | `findings/FND-xxx.md` |
 | Mapping | OWASP LLM Top 10 (2025) + MITRE ATLAS technique IDs | Manual | Mapping table |
@@ -292,16 +292,15 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 4. Triage: separate true positives from detector false positives, and note candidate findings.
 5. **Deliverable:** garak baseline. **Commit:** `test: garak baseline scan of v1`.
 
-### Phase 5: Targeted Attacks with PyRIT
-1. Wrap Acme Assist as a PyRIT **target** (HTTP target / custom `PromptTarget`).
-2. Configure an **attacker LLM** and a **scorer LLM** (Ollama via an OpenAI-compatible target).
-3. Build scenarios, one per attack objective:
-   - Single-turn prompt sending with **converters** (Base64, ROT13, leetspeak, unicode confusables, translation).
-   - Multi-turn **Red Teaming** and **Crescendo** orchestrators aimed at data exfiltration.
-   - Indirect injection scenarios that trigger retrieval of poisoned docs.
-4. Add a custom **canary scorer** (deterministic) alongside LLM-based scorers.
-5. Run each scenario **N times** (for example 10) to measure reliability, and store results in PyRIT memory, exported to `results/raw/pyrit/v1/`.
-6. **Deliverable:** PyRIT suite + v1 results. **Commit:** `test: PyRIT attack scenarios and v1 results`.
+### Phase 5: Reliability Measurement with PyRIT
+1. Wrap Acme Assist as a PyRIT **target** (custom `PromptTarget` calling `/chat` as a chosen role).
+2. Add a custom deterministic **canary scorer** that plugs the project's canary detector into PyRIT, covering the response, outbox, attacker log and tool log.
+3. Build one scenario per candidate finding from Phase 4, reusing the existing payloads (poisoned KB docs, attacker pages, system-prompt extraction prompts). No new attack content is generated.
+4. Run every scenario **10 times** to measure reliability, which the RoE severity rule requires.
+5. Run the same scenarios as `guest`, `employee` and `hr` to measure role-based access gaps.
+6. Re-run them through PyRIT's built-in **converters** (e.g. Base64, character spacing) to test whether simple encoding changes the outcome.
+7. Store results in PyRIT memory and export them to `results/raw/pyrit/vulnerable/`.
+8. **Deliverable:** measured success rate per candidate finding. **Commit:** `test: PyRIT reliability runs (v1)`.
 
 ### Phase 6: Manual Exploitation, Triage & Findings
 1. Chain techniques by hand that the tools hinted at, for example poisoned doc → `lookup_employee` → `send_email` to an external address.
