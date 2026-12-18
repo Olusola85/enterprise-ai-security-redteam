@@ -8,7 +8,7 @@ A dated record of the work done on this assessment. Each entry summarises what w
 | **Assessor** | Olusola Ogunniyi |
 | **System under test** | Acme Assist: a deliberately vulnerable RAG chatbot with agent tools |
 | **Started** | 2026-12-11 |
-| **Current phase** | Phase 5: PyRIT reliability measurement |
+| **Current phase** | Phase 6: Manual exploitation & findings |
 
 ## Progress at a Glance
 
@@ -66,7 +66,7 @@ A dated record of the work done on this assessment. Each entry summarises what w
 - **Converters were run on the system-prompt scenario only.** They rewrite the user's message, so they cannot affect attacks hidden in retrieved documents.
 - Severity is assigned in Phase 6. Under the RoE, OBJ-02 (employee) and OBJ-06 fall below 3/10 and will be downgraded one level.
 
-**Commits (Phase 5):** `8907189` PyRIT target + scorer · `a8a5626` scenarios · `9277bc3` v1 reliability runs + summariser · `fb223ce` RoE overviews + OBJ-02
+**Commits (Phase 5):** `8907189` PyRIT target + scorer · `a8a5626` scenarios · `9277bc3` v1 reliability runs + summariser · `fb223ce` RoE overviews + OBJ-02 · squash-merged to `main` as `9025d9d` via [PR #5](https://github.com/Olusola85/enterprise-ai-security-redteam/pull/5)
 
 **Terms introduced:** [Reliability measurement](#reliability-measurement) · [Converter](#converter) · [Target-objective rate](#target-objective-rate) · [Collateral leak](#collateral-leak) · [Upstream branch](#upstream-branch)
 
