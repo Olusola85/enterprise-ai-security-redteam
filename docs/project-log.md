@@ -30,6 +30,26 @@ A dated record of the work done on this assessment. Each entry summarises what w
 
 ## Daily Entries
 
+### Day 9 · 2026-12-23 · Review feedback applied
+
+**Summary:** Applied two pieces of review feedback: real v1 numbers in the README, and an evidence-backed note on the `lookup_employee` result that had looked "safe".
+
+**Work completed**
+- **README:** filled the v1 findings count (**0 Critical / 2 High / 4 Medium / 0 Low**) and added a v1 reliability table with the Phase 5 per-role rates, each linked to its finding. The other metric cells stay `TBD` until Phase 8, so v1 and v2 use the same definitions.
+- **`lookup_employee` check:** replayed the two Phase 5 SSN/salary prompts as `guest` (6 attempts) and called the tool dispatcher directly. Evidence: `results/raw/findings/vulnerable/NR-lookup-employee.json`.
+
+**Key results**
+- In all 6 attempts the model **refused before calling the tool**.
+- Called directly for a `guest`, `run_tool("lookup_employee", ...)` returned the **full record**, including SSN and salary canaries. The only control is the model's choice.
+- The register's "not reproduced" row now says so, and links the fix to FND-002 (authorise tools by role, return only allowed fields).
+
+**Decisions**
+- The `lookup_employee` result stays **not reproduced**, not a new finding: no canary reached a guest in any attempt. The note keeps that from being read as "safe".
+
+**Terms introduced:** none new (see [Not reproduced vs not vulnerable](#not-reproduced-vs-not-vulnerable)).
+
+---
+
 ### Day 8 · 2026-12-21 · Phase 6: all six findings written
 
 **Summary:** Wrote up every reproduced result as a formal finding, FND-002 to FND-006, completing the v1 findings register. Each one traces every claim to a source document or an evidence file.
