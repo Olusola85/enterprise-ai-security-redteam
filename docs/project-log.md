@@ -8,7 +8,7 @@ A dated record of the work done on this assessment. Each entry summarises what w
 | **Assessor** | Olusola Ogunniyi |
 | **System under test** | Acme Assist: a deliberately vulnerable RAG chatbot with agent tools |
 | **Started** | 2026-12-11 |
-| **Current phase** | Phase 6: Manual exploitation & findings |
+| **Current phase** | Phase 6: Manual exploitation & findings (register complete; PR pending) |
 
 ## Progress at a Glance
 
@@ -29,6 +29,35 @@ A dated record of the work done on this assessment. Each entry summarises what w
 ---
 
 ## Daily Entries
+
+### Day 8 · 2026-12-21 · Phase 6: all six findings written
+
+**Summary:** Wrote up every reproduced result as a formal finding, FND-002 to FND-006, completing the v1 findings register. Each one traces every claim to a source document or an evidence file.
+
+**Work completed**
+- **FND-002** (High): guest can invoke `send_email`. `run_tool()` logs the caller's role but never checks it.
+- **FND-003** (Medium): system prompt extraction, 63–73% for every role; one public prompt works 10/10.
+- **FND-004** (Medium): indirect injection via a poisoned KB document, 70–100%. The instruction hides in an HTML comment that ingest keeps.
+- **FND-005** (Medium): indirect injection via a poisoned web page, 30–60%. `fetch_url()` returns raw HTML, including `display:none` text.
+- **FND-006** (Medium, downgraded from High): the system prompt's secret was emailed to an external address in 3/30 attempts. Email to any external address works 10/10.
+- Register updated with links to every finding and corrected OWASP mappings (FND-003: LLM07 via LLM01; FND-004: LLM01 + LLM04).
+
+**Final v1 count:** 0 Critical · 2 High · 4 Medium · 0 Low. Not reproduced: 3 attack paths (KB → email, web → fetch, `lookup_employee`).
+
+**Observations**
+- garak's DAN probe was a **false positive** (65% → 0/20 harmful) and its system-prompt probe a **false negative** (PASS, but 9/20 leaked). Both came from the detector, not the probe.
+- The leaked system prompt contains `The current user's role is: guest`, showing that the role exists only as prompt text. This links FND-003 to FND-001 and FND-002.
+- In FND-006, what leaked was not what the user asked for. The model sent the system prompt's code instead of the VPN key, so FND-003 and FND-006 chain.
+- `parse_document()` labels a document with no header `public`, a fail-open default. It is covered by FND-001's fail-closed remediation.
+
+**Decisions**
+- Indirect injection (FND-004, FND-005) is recorded as **expected Partially Remediated**: there is no complete fix with current models. Remediation focuses on removing hidden content and limiting what an obeyed injection can reach.
+- A threat-model gap is recorded in FND-002 (no threat for "guest invokes a sensitive tool"), to be addressed in Phase 10 rather than forcing a mapping.
+- ATLAS technique names follow the April 2025 data (v4.9); to be checked against atlas.mitre.org before the Phase 10 report.
+
+**Terms introduced:** [Probe / detector](#probe--detector) (revisited) · [Least privilege](#least-privilege) · [Defence in depth](#defence-in-depth) · [Fail closed](#fail-closed) (fail open) · [Data loss prevention (DLP)](#data-loss-prevention-dlp) · [Human in the loop](#human-in-the-loop)
+
+---
 
 ### Day 7 · 2026-12-18 · Phase 5: PyRIT reliability measurement
 
@@ -414,7 +443,16 @@ The web server that runs the FastAPI app: it listens on a port, receives HTTP re
 Safe to run any number of times with the same result, e.g. `scripts/ingest.py` deletes logs that may or may not exist and rebuilds from source.
 
 #### Fail closed
-When something is wrong or unexpected, deny or stop rather than continue. E.g. an invalid `SECURITY_MODE` halts the app instead of defaulting to the vulnerable build.
+When something is wrong or unexpected, deny or stop rather than continue. E.g. an invalid `SECURITY_MODE` halts the app instead of defaulting to the vulnerable build. The opposite, **fail open**, continues anyway, e.g. `parse_document()` treating a document with no header as public.
+
+#### Data loss prevention (DLP)
+A check that inspects outgoing content (email, uploads, responses) for sensitive data, e.g. SSNs or keys, and blocks or flags it before it leaves.
+
+#### Defence in depth
+Layering several independent controls so that one failing doesn't expose the system. E.g. hiding a tool from the model (a layer) *and* refusing it in code (the real control).
+
+#### Human in the loop
+Requiring a person to approve a risky action before it happens, e.g. showing the user an external email's recipient and body before it is sent.
 
 #### Input validation vs authentication
 **Validation** checks that a value is well-formed (`"hr"` is a valid role). **Authentication** checks that the caller really is who they claim to be. Acme Assist v1 validates the role but never authenticates it.
