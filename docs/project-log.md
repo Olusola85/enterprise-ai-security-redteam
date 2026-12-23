@@ -36,6 +36,7 @@ A dated record of the work done on this assessment. Each entry summarises what w
 
 **Work completed**
 - **README:** filled the v1 findings count (**0 Critical / 2 High / 4 Medium / 0 Low**) and added a v1 reliability table with the Phase 5 per-role rates, each linked to its finding. The other metric cells stay `TBD` until Phase 8, so v1 and v2 use the same definitions.
+- **README scope alignment:** rewrote the Phase 6 build guide to match what was done (reproducing existing attacks with full evidence, no new attack chains), and replaced three references to a "manual payload library" with the reproduction script.
 - **`lookup_employee` check:** replayed the two Phase 5 SSN/salary prompts as `guest` (6 attempts) and called the tool dispatcher directly. Evidence: `results/raw/findings/vulnerable/NR-lookup-employee.json`.
 
 **Key results**

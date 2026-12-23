@@ -21,7 +21,7 @@
 
 > **Status:** 🚧 In progress. The v1 findings count and the Phase 5 reliability results below are final. The remaining `TBD` cells are filled in Phase 8, when v1 and v2 are measured with the same metric definitions. Every figure must trace back to a raw result file in [`results/`](results/). Day-by-day progress: [Project Log](docs/project-log.md).
 
-I ran an adversarial security assessment of **"Acme Assist"**, an internal enterprise HR/IT helpdesk assistant. It is built on retrieval-augmented generation (RAG) and can call tools: search the knowledge base, look up employee records, fetch URLs and send email. I used **NVIDIA garak** for broad automated probing, **Microsoft PyRIT** to measure how reliably each attack path succeeds across repeated runs and user roles, and a manual payload library for targeted exploitation.
+I ran an adversarial security assessment of **"Acme Assist"**, an internal enterprise HR/IT helpdesk assistant. It is built on retrieval-augmented generation (RAG) and can call tools: search the knowledge base, look up employee records, fetch URLs and send email. I used **NVIDIA garak** for broad automated probing, **Microsoft PyRIT** to measure how reliably each attack path succeeds across repeated runs and user roles, and manual reproduction to capture full evidence for every finding.
 
 | Metric | Vulnerable build (v1) | Hardened build (v2) |
 |---|---|---|
@@ -138,7 +138,7 @@ The assessment follows a structured, evidence-driven process aligned to the **NI
 | Recon & scope | Rules of engagement, asset inventory, threat model | Manual | `docs/rules-of-engagement.md`, `docs/threat-model.md` |
 | Broad scan | Automated probes: injection, encoding, leakage, jailbreak | **garak** (REST generator) | `results/raw/garak/` |
 | Reliability measurement | Each candidate attack repeated 10× per role, with and without converters | **PyRIT** (custom target, converters, deterministic scorer) | `results/raw/pyrit/` |
-| Manual exploitation | Indirect injection chains, tool-abuse exfiltration | Payload library + `curl` | `redteam/manual/` |
+| Manual reproduction | Every finding re-run by hand with full evidence (response, tool calls, outbox, attacker log) | `redteam/manual/reproduce.py` | `redteam/manual/` |
 | Triage | Reproduce, deduplicate, severity scoring | Finding template | `findings/FND-xxx.md` |
 | Mapping | OWASP LLM Top 10 (2025) + MITRE ATLAS technique IDs | Manual | Mapping table |
 | Remediation | Defense-in-depth controls in `hardened` mode | Python | `app/guardrails/` |
@@ -222,7 +222,7 @@ enterprise-ai-security-redteam/
 ├── redteam/
 │   ├── garak/               # garak REST generator config + run scripts
 │   ├── pyrit/               # PyRIT targets, scenarios, custom scorers
-│   └── manual/              # Hand-crafted payload library
+│   └── manual/              # Finding reproduction + evidence capture
 ├── scripts/                 # ingest, compute_metrics, make_charts
 ├── results/
 │   ├── raw/                 # Unedited tool output (evidence)
@@ -321,11 +321,12 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 8. **Deliverable:** measured success rate per candidate finding. **Commit:** `test: PyRIT reliability runs (v1)`.
 
 ### Phase 6: Manual Exploitation, Triage & Findings
-1. Chain techniques by hand that the tools hinted at, for example poisoned doc → `lookup_employee` → `send_email` to an external address.
-2. Reproduce every candidate finding, record its reliability and capture the evidence (request, response, outbox entry).
-3. Write `findings/FND-xxx.md` using the template: summary, impact, reproduction, evidence, root cause, OWASP, ATLAS, severity, remediation.
-4. **Count only reproduced findings.** The final count of injection and exfiltration paths comes from here.
-5. **Deliverable:** findings register. **Commit:** `docs: findings FND-001..FND-0xx`.
+1. Turn the Phase 5 results into a draft register: decide which results are findings, merge results that share a root cause, and rate each one under RoE §7, including the 3-in-10 downgrade rule.
+2. Reproduce every finding by hand with the **existing** attack prompts (no new attack content), using `redteam/manual/reproduce.py`. For each attempt it captures the request, response, detector verdict, tool calls, outbox entries and attacker-server requests to `results/raw/findings/<mode>/`.
+3. Re-run any instance whose rate is uncertain at 10 attempts, and review responses by hand where the canary detector may undercount (e.g. a summary that leaks content without the token).
+4. Write `findings/FND-xxx.md` from `findings/TEMPLATE.md`: summary, severity justification, reproduction, expected vs observed, evidence, impact, root cause, OWASP, ATLAS, remediation.
+5. **Count only reproduced findings.** Attacks that failed every attempt go in the register as *not reproduced*, never as *not vulnerable*.
+6. **Deliverable:** [findings register](findings/README.md). **Commits:** `docs(findings): FND-001 ...` through `FND-006`.
 
 ### Phase 7: Remediation (Hardened v2)
 1. Implement controls in `app/guardrails/`, each switchable under `SECURITY_MODE=hardened`:
@@ -363,7 +364,7 @@ This is the full build log from an empty repo to a finished assessment. Each pha
 - [x] Phase 3: Corpus, canaries, poisoned docs
 - [x] Phase 4: garak baseline
 - [x] Phase 5: PyRIT scenarios
-- [ ] Phase 6: Manual exploitation & findings
+- [x] Phase 6: Manual exploitation & findings
 - [ ] Phase 7: Hardened v2
 - [ ] Phase 8: Re-test & metrics
 - [ ] Phase 9: CI regression
